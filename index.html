@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=73">
+  <link rel="stylesheet" href="style.css?v=74">
   <link rel="manifest" href="./manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -50,8 +50,8 @@
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=73" defer></script>
-  <script src="members.js?v=73" defer></script>
+  <script src="app.js?v=74" defer></script>
+  <script src="members.js?v=74" defer></script>
 </head>
 
 <body>
@@ -117,12 +117,6 @@
 
     <p id="member-greeting" class="member-greeting" hidden></p>
 
-    <div id="push-enable-box" class="push-enable-box" hidden>
-      <p class="push-enable-text">通知がOFFになっています。ONにすると、イベントやお知らせが届きます。</p>
-      <button id="push-enable-btn" class="push-enable-btn" type="button">通知を受け取る</button>
-      <p id="push-enable-help" class="push-enable-help" hidden></p>
-    </div>
-
     <nav class="tab-nav" aria-label="メニュー">
       <button class="tab-button active" data-tab="events" type="button">
         <span class="tab-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M7 2.5v3.5M17 2.5v3.5"/><rect x="3" y="4.5" width="18" height="16.5" rx="3" fill="none" stroke="currentColor" stroke-width="2.2"/><path fill="currentColor" d="M3 8h18v2H3z"/><rect x="6.5" y="12.5" width="3" height="2.6" rx=".6" fill="currentColor"/><rect x="10.5" y="12.5" width="3" height="2.6" rx=".6" fill="currentColor"/><rect x="14.5" y="12.5" width="3" height="2.6" rx=".6" fill="currentColor"/></svg></span>
@@ -143,6 +137,19 @@
     </nav>
 
     <section id="events-page" class="page">
+      <!-- 通知のON/OFF（会員みんなに、いつも表示） -->
+      <div id="push-enable-box" class="push-status-card is-off" hidden>
+        <div class="push-status-row">
+          <span class="push-status-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M6 16V10.5a6 6 0 0 1 12 0V16l1.8 2.2H4.2z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M10 21h4"/></svg></span>
+          <div class="push-status-texts">
+            <p class="push-status-label">通知：<strong id="push-status-value">確認中…</strong></p>
+            <p id="push-status-note" class="push-status-note"></p>
+          </div>
+        </div>
+        <button id="push-enable-btn" class="push-enable-btn" type="button" hidden>通知を受け取る</button>
+        <p id="push-enable-help" class="push-enable-help" hidden></p>
+      </div>
+
       <div class="panel events-head">
         <p class="events-head-label">イベント情報</p>
         <div class="events-head-row">
