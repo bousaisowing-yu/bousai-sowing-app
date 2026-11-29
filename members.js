@@ -255,8 +255,9 @@ function applyMemberUI() {
     }
   }
 
-  // 通知のON/OFF表示（会員でなければ隠す）
+  // 通知のON/OFF表示と設定タブ（会員でなければ隠す）
   renderPushStatus();
+  fillMemberSettings();
 
   if ($("add-project-button")) $("add-project-button").hidden = !isAdmin;
 
@@ -419,14 +420,11 @@ function needsPushChoice(state) {
 function renderPushStatus() {
   const box = $("push-enable-box");
   const mini = $("push-mini");
-  const gear = $("push-settings-btn");
   if (!box) return;
 
   if (!currentMember) {
     box.hidden = true;
     if (mini) mini.hidden = true;
-    if (gear) gear.hidden = true;
-    closePushSettings();
     return;
   }
 
@@ -437,7 +435,6 @@ function renderPushStatus() {
 
   box.hidden = !ask;
   if (mini) mini.hidden = ask;
-  if (gear) gear.hidden = ask;
 
   if (ask) {
     const title = $("push-choice-title");
@@ -456,7 +453,7 @@ function renderPushStatus() {
       buttons.hidden = false;
     } else {
       title.textContent = "通知を受け取りますか？";
-      note.textContent = "イベントやお知らせが出た時に、この携帯に通知が届きます。あとから ⚙ でいつでも変えられます。";
+      note.textContent = "イベントやお知らせが出た時に、この携帯に通知が届きます。あとから下の「設定」でいつでも変えられます。";
       buttons.hidden = false;
     }
     if (help && state !== "denied") help.hidden = true;
@@ -466,7 +463,7 @@ function renderPushStatus() {
     mini.classList.toggle("is-on", on);
   }
 
-  if (!$("push-settings").hidden) fillPushSettings();
+  fillPushSettings();
 }
 
 function updatePushButton(OneSignal) {
@@ -568,53 +565,63 @@ async function onPushChoice(choice) {
   }
 }
 
-/* ⚙ を押すと、吹き出しで設定を出す */
-let pushSettingsAnchor = null;
-
-function openPushSettings(anchor) {
-  pushSettingsAnchor = anchor || $("push-settings-btn");
-  $("push-settings").hidden = false;
-  $("ps-message").textContent = "";
-  fillPushSettings();
-  positionPushSettings();
+/* 設定タブ：あなたの情報（名前は変えられる。会員の種類は表示だけ） */
+function fillMemberSettings() {
+  const tab = $("settings-tab");
+  if (tab) tab.hidden = !currentMember;
+  if (!currentMember) {
+    if ($("settings-page") && !$("settings-page").hidden) switchTab("events");
+    return;
+  }
+  const nameInput = $("settings-name");
+  if (nameInput && document.activeElement !== nameInput) nameInput.value = currentMember.display_name || "";
+  if ($("settings-type")) $("settings-type").textContent =
+    currentMember.member_type === "正会員" ? "正会員" : "協働会員";
 }
 
-function closePushSettings() {
-  const root = $("push-settings");
-  if (root) root.hidden = true;
-}
+async function saveMyName() {
+  const input = $("settings-name");
+  const message = $("settings-name-message");
+  const newName = input.value.replace(/[\s　]+/g, " ").trim();
 
-function positionPushSettings() {
-  const sheet = $("push-settings-sheet");
-  const arrow = $("push-settings-arrow");
-  if (!sheet || !pushSettingsAnchor) return;
-
-  const rect = pushSettingsAnchor.getBoundingClientRect();
-  const margin = 12;
-  const width = Math.min(360, window.innerWidth - margin * 2);
-  sheet.style.width = `${width}px`;
-
-  const center = rect.left + rect.width / 2;
-  let left = center - width / 2;
-  left = Math.max(margin, Math.min(left, window.innerWidth - width - margin));
-
-  let top = rect.bottom + 12;
-  const height = sheet.offsetHeight;
-  const below = top + height <= window.innerHeight - margin;
-  if (!below && rect.top - 12 - height >= margin) {
-    top = rect.top - 12 - height;
-    sheet.classList.add("above");
-  } else {
-    sheet.classList.remove("above");
-    if (!below) top = Math.max(margin, window.innerHeight - margin - height);
+  if (previewState) {
+    message.textContent = "見え方の確認中なので保存しません。";
+    return;
+  }
+  if (!newName) {
+    message.textContent = "名前を入れてください。";
+    return;
+  }
+  if (newName.length > 40) {
+    message.textContent = "名前は40文字までです。";
+    return;
+  }
+  if (newName === currentMember?.display_name) {
+    message.textContent = "名前は変わっていません。";
+    return;
   }
 
-  sheet.style.left = `${left}px`;
-  sheet.style.top = `${top}px`;
-  arrow.style.left = `${Math.max(18, Math.min(center - left, width - 18))}px`;
+  const button = $("settings-name-save");
+  button.disabled = true;
+  try {
+    const { data, error } = await db.rpc("update_my_name", { p_name: newName });
+    if (error) {
+      message.textContent = /update_my_name|function/i.test(error.message)
+        ? "まだ名前を変えられません（管理者が 011_update_my_name.sql を実行すると使えます）。"
+        : "保存できませんでした：" + error.message;
+      return;
+    }
+    currentMember = { ...currentMember, display_name: data || newName };
+    message.textContent = "名前を保存しました。";
+    applyMemberUI();
+    if (typeof loadEvents === "function") loadEvents();
+  } finally {
+    button.disabled = false;
+  }
 }
 
 function fillPushSettings() {
+  if (!$("ps-master")) return;
   const state = currentPushState();
   const on = state === "on";
   const prefs = getPushPrefs();
@@ -1774,7 +1781,7 @@ let previewState = null;
 const PREVIEW_WRITE_METHODS = ["insert", "update", "upsert", "delete"];
 const PREVIEW_BLOCKED_RPCS = [
   "toggle_event_interest", "report_my_device", "create_member",
-  "reset_member_code", "login_with_code"
+  "reset_member_code", "login_with_code", "update_my_name"
 ];
 const PREVIEW_BLOCK_MESSAGE = "見え方の確認中なので保存しません";
 
@@ -1882,16 +1889,14 @@ async function reloadForPreview() {
 document.addEventListener("DOMContentLoaded", () => {
   $("push-choice-on")?.addEventListener("click", () => onPushChoice("on"));
   $("push-choice-off")?.addEventListener("click", () => onPushChoice("off"));
-  $("push-settings-btn")?.addEventListener("click", event => openPushSettings(event.currentTarget));
-  $("push-mini")?.addEventListener("click", event => openPushSettings(event.currentTarget));
-  document.querySelectorAll("[data-close-push-settings]").forEach(el =>
-    el.addEventListener("click", closePushSettings));
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape") closePushSettings();
+  $("push-mini")?.addEventListener("click", () => {
+    switchTab("settings");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
-  ["resize", "scroll"].forEach(type => window.addEventListener(type, () => {
-    if (!$("push-settings").hidden) positionPushSettings();
-  }, { passive: true }));
+  $("settings-name-save")?.addEventListener("click", saveMyName);
+  $("settings-name")?.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) saveMyName();
+  });
   $("ps-master")?.addEventListener("change", onPushMasterChange);
   document.querySelectorAll("[data-push-kind]").forEach(input =>
     input.addEventListener("change", onPushKindChange));

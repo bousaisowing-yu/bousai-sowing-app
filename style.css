@@ -3875,24 +3875,6 @@ body.pj-modal-open {
 /* ==========================================
    通知の設定（はじめの選択・⚙・吹き出し）
    ========================================== */
-.brand-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.push-settings-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 50%;
-  background: #eef4ee;
-  color: var(--green);
-}
-.push-settings-btn[hidden] { display: none; }
-.push-settings-btn svg { width: 24px; height: 24px; }
-
 .push-choice-buttons {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3947,65 +3929,40 @@ body.pj-modal-open {
   opacity: .85;
 }
 
-.push-settings {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-}
-.push-settings[hidden] { display: none; }
-.push-settings-backdrop {
-  position: absolute;
-  inset: 0;
-  background: rgba(20, 40, 30, .18);
-}
-.push-settings-sheet {
-  position: fixed;
-  padding: 14px 16px 16px;
-  border-radius: 18px;
-  background: #fff;
-  box-shadow: 0 12px 36px rgba(20, 50, 35, .25);
-  animation: psPop .16s ease-out;
-}
-@keyframes psPop {
-  from { opacity: 0; transform: translateY(-6px) scale(.98); }
-  to { opacity: 1; transform: none; }
-}
-.push-settings-arrow {
-  position: absolute;
-  top: -8px;
-  width: 16px;
-  height: 16px;
-  margin-left: -8px;
-  background: #fff;
-  transform: rotate(45deg);
-  box-shadow: -3px -3px 6px rgba(20, 50, 35, .06);
-}
-.push-settings-sheet.above .push-settings-arrow {
-  top: auto;
-  bottom: -8px;
-  box-shadow: 3px 3px 6px rgba(20, 50, 35, .08);
-}
-.push-settings-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-.push-settings-head h2 {
-  margin: 0;
+.settings-panel { margin-bottom: 14px; }
+.settings-title {
+  margin: 0 0 10px;
   color: var(--green);
   font-size: 18px;
 }
-.push-settings-close {
-  width: 34px;
-  height: 34px;
-  border: none;
-  border-radius: 50%;
-  background: #f1f4f1;
-  color: #555;
-  font-size: 20px;
-  line-height: 1;
+.settings-field {
+  display: block;
+  margin-top: 10px;
+}
+.settings-field > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #4b6655;
+}
+.settings-name-row {
+  display: flex;
+  gap: 8px;
+}
+.settings-name-row input {
+  flex: 1;
+  min-width: 0;
+}
+.settings-name-row button { flex-shrink: 0; padding-left: 18px; padding-right: 18px; }
+.settings-type {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #eef4ee;
+  color: var(--green);
+  font-weight: 700;
 }
 .ps-row {
   display: flex;
