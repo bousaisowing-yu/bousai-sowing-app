@@ -1083,7 +1083,7 @@ function renderEventCards(events) {
           ? `<div class="ec-important">${ICONS.star} 重要</div>`
           : ""}
 
-        <h3 class="ec-title">${escapeHTML(event.title)}</h3>
+        <h3 class="ec-title">${isNewEvent(event) ? '<span class="ec-new">NEW</span>' : ""}${escapeHTML(event.title)}</h3>
 
         ${renderEventTags(event)}
 
@@ -1150,6 +1150,36 @@ function renderEventCards(events) {
       </article>
     `;
   }).join("");
+}
+
+/* 登録から1週間以内のイベントに「NEW」を付ける */
+function isNewEvent(event) {
+  if (!event?.created_at) return false;
+  const created = new Date(event.created_at).getTime();
+  return !Number.isNaN(created) && Date.now() - created < 7 * 24 * 60 * 60 * 1000;
+}
+
+/* 新しいイベントを登録したら、お知らせにも自動で載せる */
+async function postNewEventAnnouncement({ title, date, start, end, location }) {
+  const lines = [
+    `新しいイベント「${title}」が追加されました。`,
+    "",
+    `日時：${formatEventDateJa(date)} ${start}～${end}`,
+    ...(location ? [`場所：${location}`] : []),
+    "",
+    "くわしくは「イベント」のページを見てください。"
+  ];
+
+  const { error } = await db.from("announcements").insert({
+    title: `【新しいイベント】${title}`,
+    content: lines.join("\n").trim()
+  });
+
+  if (error) {
+    console.warn("お知らせに載せられませんでした:", error.message);
+    return "（お知らせへの掲載はできませんでした）";
+  }
+  return "（お知らせにも載せました）";
 }
 
 async function loadEvents() {
@@ -1811,6 +1841,11 @@ async function addEvent() {
       throw error;
     }
 
+    // 新しいイベントは、お知らせにも自動で載せる
+    const announceNote = editingEventId
+      ? ""
+      : await postNewEventAnnouncement({ title, date, start, end, location });
+
     // 「会員に通知」にチェックがあれば、新規登録・変更のどちらでも通知を送る
     if (sendNotification) {
       notifyNote = editingEventId
@@ -1834,11 +1869,12 @@ async function addEvent() {
       "event-admin-message",
       (wasEditing
         ? "イベントを更新しました！"
-        : "イベントを登録しました！") + notifyNote,
+        : "イベントを登録しました！" + announceNote) + notifyNote,
       notifyNote.includes("送れませんでした")
     );
 
     await loadEvents();
+    if (!wasEditing && typeof loadAnnouncements === "function") await loadAnnouncements();
 
   } catch (error) {
     console.error(error);
