@@ -283,8 +283,21 @@ function hideGate() {
   document.body.classList.remove("gate-open");
 }
 
+/* 貼り付けた文からコードを取り出す（案内文を丸ごと貼っても、コードの行だけを拾う） */
+function extractMemberCode(raw) {
+  const text = String(raw || "").normalize("NFKC").toUpperCase();
+  const clean = value => value.replace(/[^0-9A-Z]/g, "");
+  const all = clean(text);
+  if (all.length <= 12) return all;
+  // 入力欄に貼ると改行が消えるので、行ではなく「英数字のかたまり」で探す
+  const found = text.split(/[^0-9A-Z\- 　]+/)
+    .map(clean)
+    .filter(part => /^[A-HJ-NP-Z2-9]{8}$/.test(part));
+  return found.length ? found[found.length - 1] : all;
+}
+
 async function joinAsMember() {
-  const code = $("gate-code").value.normalize("NFKC").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  const code = extractMemberCode($("gate-code").value);
 
   if (!code) {
     showMessage("gate-message", "会員コードを入力してください。", true);
@@ -1607,6 +1620,7 @@ async function loadMembersAdmin() {
         </select>
         <div class="member-admin-actions">
           <button type="button" class="pj-mini-button" data-member-action="copy-invite" data-id="${escapeHTML(member.id)}">案内文</button>
+          <button type="button" class="pj-mini-button" data-member-action="copy-code" data-id="${escapeHTML(member.id)}">コードだけ</button>
           <button type="button" class="pj-mini-button" data-member-action="rename" data-id="${escapeHTML(member.id)}">名前を変える</button>
           <button type="button" class="pj-mini-button" data-member-action="proxy" data-id="${escapeHTML(member.id)}">代わりの人</button>
           <button type="button" class="pj-mini-button" data-member-action="reset-code" data-id="${escapeHTML(member.id)}">コード作り直し</button>
@@ -1632,7 +1646,7 @@ function buildInviteMessage(name, code, memberType) {
     "・Android：右上「︙」→「ホーム画面に追加」",
     "",
     "③ できたアイコンから開いて、下のコードを入れる",
-    "（コードを長押しでコピーできます）",
+    "（このメッセージを丸ごとコピーして貼り付けてもOK）",
     "",
     String(code || ""),
     "",
@@ -1640,14 +1654,16 @@ function buildInviteMessage(name, code, memberType) {
   ].join("\n");
 }
 
-async function copyInviteMessage(text) {
+async function copyInviteMessage(text, done = "案内文をコピーしました。LINEなどに貼り付けて送ってください。") {
   try {
     await navigator.clipboard.writeText(text);
-    alert("案内文をコピーしました。LINEなどに貼り付けて送ってください。");
+    alert(done);
   } catch (_) {
     prompt("この文をコピーしてください", text);
   }
 }
+
+const CODE_ONLY_DONE = "コードだけをコピーしました。案内文のあとに、別のメッセージとして送ってください。";
 
 function showNewMemberCode(name, code, memberType) {
   const box = $("new-member-result");
@@ -1660,6 +1676,7 @@ function showNewMemberCode(name, code, memberType) {
     <p><strong>${escapeHTML(name)}</strong> さんの${memberType ? escapeHTML(memberType) + "用の" : ""}会員コード</p>
     <p class="member-code-big">${escapeHTML(formatMemberCode(code))}</p>
     <button type="button" class="primary-button" id="copy-member-message">案内文をコピー</button>
+    <button type="button" class="secondary-button" id="copy-member-code">コードだけコピー</button>
     <details class="invite-preview">
       <summary>送る文を見る</summary>
       <pre>${escapeHTML(text)}</pre>
@@ -1667,6 +1684,7 @@ function showNewMemberCode(name, code, memberType) {
     <p class="form-note">会員一覧の「案内文」からも、あとでコピーできます。</p>`;
 
   $("copy-member-message").addEventListener("click", () => copyInviteMessage(text));
+  $("copy-member-code").addEventListener("click", () => copyInviteMessage(String(code), CODE_ONLY_DONE));
 }
 
 async function addMember() {
@@ -2061,6 +2079,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (button?.dataset.memberAction === "proxy-save") saveProxyNames(button.dataset.id);
     if (button?.dataset.memberAction === "proxy-close") button.closest(".member-proxy-editor")?.remove();
     if (button?.dataset.memberAction === "reset-code") resetMemberCode(button.dataset.id);
+    if (button?.dataset.memberAction === "copy-code") {
+      const code = memberCodesForAdmin[button.dataset.id];
+      if (code) copyInviteMessage(String(code), CODE_ONLY_DONE);
+      else alert("この会員のコードがありません。「コード作り直し」でコードを作ってください。");
+    }
     if (button?.dataset.memberAction === "copy-invite") {
       const member = allMembersForAdmin.find(item => item.id === button.dataset.id);
       const code = member && memberCodesForAdmin[member.id];
