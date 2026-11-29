@@ -255,8 +255,9 @@ function applyMemberUI() {
     }
   }
 
-  // 通知のON/OFF表示（会員でなければ隠す）
+  // 通知のON/OFF表示と設定タブ（会員でなければ隠す）
   renderPushStatus();
+  fillMemberSettings();
 
   if ($("add-project-button")) $("add-project-button").hidden = !isAdmin;
 
@@ -359,15 +360,44 @@ function linkOneSignal() {
   });
 }
 
-/* 通知のON/OFFを、イベントページの一番上に表示する（会員みんな） */
+/* -----------------------------
+   通知の設定
+   ・はじめての人（まだ選んでいない人）には「受け取る／受け取らない」を聞く
+   ・選んだ後は、小さな表示と ⚙ だけ。⚙ を押すと吹き出しで設定が出る
+   ・種類ごとのON/OFFは OneSignal の印（tag）に入れ、send-push が見て送り分ける
+----------------------------- */
 let oneSignalRef = null;
+const PUSH_CHOICE_KEY = "bousai-push-choice";
+const PUSH_PREFS_KEY = "bousai-push-prefs";
+const PUSH_KINDS = ["events", "news", "projects"];
+
+function readLocal(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function writeLocal(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) { /* 保存できなくても動く */ }
+}
+
+function getPushChoice() {
+  return readLocal(PUSH_CHOICE_KEY, null);
+}
+
+function getPushPrefs() {
+  const saved = readLocal(PUSH_PREFS_KEY, {}) || {};
+  return Object.fromEntries(PUSH_KINDS.map(kind => [kind, saved[kind] !== false]));
+}
 
 function pushSupported() {
   return typeof Notification !== "undefined" && "serviceWorker" in navigator;
 }
 
 function currentPushState() {
-  if (previewState) return "off";
   if (!pushSupported()) return isIOSDevice() ? "ios-browser" : "unsupported";
   if (Notification.permission === "denied") return "denied";
   if (oneSignalRef) {
@@ -378,37 +408,62 @@ function currentPushState() {
   return Notification.permission === "granted" ? "checking" : "off";
 }
 
+// まだ選んでいない、または「受け取る」を選んだのに届かない状態なら、聞き直す
+function needsPushChoice(state) {
+  if (previewState) return true;
+  const choice = getPushChoice();
+  if (!choice) return true;
+  if (choice === "on" && (state === "off" || state === "denied")) return true;
+  return false;
+}
+
 function renderPushStatus() {
   const box = $("push-enable-box");
+  const mini = $("push-mini");
   if (!box) return;
 
   if (!currentMember) {
     box.hidden = true;
+    if (mini) mini.hidden = true;
     return;
   }
-  box.hidden = false;
 
   const state = currentPushState();
-  const value = $("push-status-value");
-  const note = $("push-status-note");
-  const button = $("push-enable-btn");
+  const ask = needsPushChoice(state);
+  const help = $("push-enable-help");
+  const buttons = $("push-choice-buttons");
 
-  const texts = {
-    on: ["ON", "イベントやお知らせが届きます。"],
-    off: ["OFF", "ONにすると、イベントやお知らせが届きます。"],
-    checking: ["確認中…", ""],
-    denied: ["OFF", "携帯の設定で通知が止められています。下のボタンで直し方を確認できます。"],
-    "ios-browser": ["OFF", "iPhoneでは、ホーム画面に追加した「防災Sowing」のアイコンから開くと、通知をONにできます。"],
-    unsupported: ["OFF", "このブラウザでは通知を受け取れません。スマホのSafariかChromeで開いてください。"]
-  };
-  const [label, text] = texts[state] || texts.off;
+  box.hidden = !ask;
+  if (mini) mini.hidden = ask;
 
-  value.textContent = label;
-  note.textContent = text;
-  note.hidden = !text;
-  box.classList.toggle("is-on", state === "on");
-  box.classList.toggle("is-off", state !== "on");
-  button.hidden = !(state === "off" || state === "denied");
+  if (ask) {
+    const title = $("push-choice-title");
+    const note = $("push-status-note");
+    if (state === "ios-browser") {
+      title.textContent = "通知を受け取るには";
+      note.textContent = "iPhoneでは、ホーム画面に追加した「防災Sowing」のアイコンから開くと、通知を受け取れます。";
+      buttons.hidden = true;
+    } else if (state === "unsupported") {
+      title.textContent = "通知を受け取れません";
+      note.textContent = "このブラウザでは通知を受け取れません。スマホのSafariかChromeで開いてください。";
+      buttons.hidden = true;
+    } else if (state === "denied") {
+      title.textContent = "通知が止められています";
+      note.textContent = "携帯の設定で、このアプリの通知が「許可しない」になっています。「受け取る」を押すと直し方が出ます。";
+      buttons.hidden = false;
+    } else {
+      title.textContent = "通知を受け取りますか？";
+      note.textContent = "イベントやお知らせが出た時に、この携帯に通知が届きます。あとから下の「設定」でいつでも変えられます。";
+      buttons.hidden = false;
+    }
+    if (help && state !== "denied") help.hidden = true;
+  } else if (mini) {
+    const on = state === "on";
+    $("push-mini-value").textContent = on ? "ON" : (state === "checking" ? "確認中…" : "OFF");
+    mini.classList.toggle("is-on", on);
+  }
+
+  fillPushSettings();
 }
 
 function updatePushButton(OneSignal) {
@@ -418,39 +473,41 @@ function updatePushButton(OneSignal) {
 
 function setupPushButton(OneSignal) {
   if (OneSignal) oneSignalRef = OneSignal;
+  applyPushPrefTags();
   renderPushStatus();
 }
 
-async function onPushEnableClick() {
-  const button = $("push-enable-btn");
+// 種類ごとの受け取り設定を OneSignal の印にする（毎回そろえておく）
+async function applyPushPrefTags() {
+  if (!oneSignalRef || previewState) return;
+  const prefs = getPushPrefs();
+  try {
+    await oneSignalRef.User.addTags(Object.fromEntries(
+      PUSH_KINDS.map(kind => [`notify_${kind}`, prefs[kind] ? "1" : "0"])
+    ));
+  } catch (error) {
+    console.warn("通知の種類を保存できませんでした:", error);
+  }
+}
+
+function showPushHelp(text) {
   const help = $("push-enable-help");
-  if (help) help.hidden = true;
+  if (!help) return;
+  help.textContent = text;
+  help.hidden = !text;
+}
 
-  const showHelp = text => {
-    if (!help) return;
-    help.textContent = text;
-    help.hidden = false;
-  };
+function deniedHelpText() {
+  return isIOSDevice()
+    ? "iPhoneの「設定」→「通知」→「防災Sowing」を開き、「通知を許可」をONにしてください。"
+    : "ブラウザやスマホの設定で、このアプリの通知を「許可」にしてください。";
+}
 
-  if (previewState) {
-    showHelp("見え方の確認中なので、通知の設定は変わりません。");
-    return;
-  }
+// 通知をONにする。うまくいったら true
+async function turnPushOn() {
+  if (pushSupported() && Notification.permission === "denied") return { ok: false, message: deniedHelpText() };
+  if (!oneSignalRef) return { ok: false, message: "準備中です。数秒たってから、もう一度押してください。" };
 
-  // 携帯の確認で「許可しない」を選んだ場合は、アプリからはもう聞けない
-  if (pushSupported() && Notification.permission === "denied") {
-    showHelp(isIOSDevice()
-      ? "iPhoneの「設定」→「通知」→「防災Sowing」を開き、「通知を許可」をONにしてください。"
-      : "ブラウザやスマホの設定で、このアプリの通知を「許可」にしてください。");
-    return;
-  }
-
-  if (!oneSignalRef) {
-    showHelp("準備中です。数秒たってから、もう一度押してください。");
-    return;
-  }
-
-  button.disabled = true;
   try {
     if (!oneSignalRef.Notifications.permission) {
       await oneSignalRef.Notifications.requestPermission();
@@ -460,10 +517,207 @@ async function onPushEnableClick() {
     }
   } catch (error) {
     console.error("通知をONにできませんでした:", error);
+  }
+
+  const on = !!oneSignalRef.Notifications.permission && !!oneSignalRef.User.PushSubscription.optedIn;
+  reportMyDevice(on);
+  if (on) applyPushPrefTags();
+  return on
+    ? { ok: true }
+    : { ok: false, message: Notification.permission === "denied" ? deniedHelpText() : "通知をONにできませんでした。もう一度押してください。" };
+}
+
+async function turnPushOff() {
+  try {
+    if (oneSignalRef?.User?.PushSubscription?.optedIn) {
+      await oneSignalRef.User.PushSubscription.optOut();
+    }
+  } catch (error) {
+    console.error("通知をOFFにできませんでした:", error);
+  }
+  reportMyDevice(false);
+}
+
+async function onPushChoice(choice) {
+  if (previewState) {
+    showPushHelp("見え方の確認中なので、通知の設定は変わりません。");
+    return;
+  }
+  showPushHelp("");
+
+  const buttons = document.querySelectorAll("#push-choice-buttons button");
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    if (choice === "on") {
+      const result = await turnPushOn();
+      if (!result.ok) {
+        showPushHelp(result.message);
+        return;
+      }
+      writeLocal(PUSH_CHOICE_KEY, "on");
+    } else {
+      await turnPushOff();
+      writeLocal(PUSH_CHOICE_KEY, "off");
+    }
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+    renderPushStatus();
+  }
+}
+
+/* 設定タブ：あなたの情報（名前は変えられる。会員の種類は表示だけ） */
+function fillMemberSettings() {
+  const tab = $("settings-tab");
+  if (tab) tab.hidden = !currentMember;
+  if (!currentMember) {
+    if ($("settings-page") && !$("settings-page").hidden) switchTab("events");
+    return;
+  }
+  const nameInput = $("settings-name");
+  if (nameInput && document.activeElement !== nameInput) nameInput.value = currentMember.display_name || "";
+  if ($("settings-type")) $("settings-type").textContent =
+    currentMember.member_type === "正会員" ? "正会員" : "協働会員";
+}
+
+async function saveMyName() {
+  const input = $("settings-name");
+  const message = $("settings-name-message");
+  const newName = input.value.replace(/[\s　]+/g, " ").trim();
+
+  if (previewState) {
+    message.textContent = "見え方の確認中なので保存しません。";
+    return;
+  }
+  if (!newName) {
+    message.textContent = "名前を入れてください。";
+    return;
+  }
+  if (newName.length > 40) {
+    message.textContent = "名前は40文字までです。";
+    return;
+  }
+  if (newName === currentMember?.display_name) {
+    message.textContent = "名前は変わっていません。";
+    return;
+  }
+
+  const button = $("settings-name-save");
+  button.disabled = true;
+  try {
+    const { data, error } = await db.rpc("update_my_name", { p_name: newName });
+    if (error) {
+      message.textContent = /update_my_name|function/i.test(error.message)
+        ? "まだ名前を変えられません（管理者が 011_update_my_name.sql を実行すると使えます）。"
+        : "保存できませんでした：" + error.message;
+      return;
+    }
+    currentMember = { ...currentMember, display_name: data || newName };
+    message.textContent = "名前を保存しました。";
+    applyMemberUI();
+    if (typeof loadEvents === "function") loadEvents();
   } finally {
     button.disabled = false;
+  }
+}
+
+function fillPushSettings() {
+  if (!$("ps-master")) return;
+  const state = currentPushState();
+  const on = state === "on";
+  const prefs = getPushPrefs();
+
+  $("ps-master").checked = on;
+  $("ps-master-note").textContent = {
+    on: "この携帯に通知が届きます",
+    off: "いまは通知が届きません",
+    checking: "確認中…",
+    denied: "携帯の設定で止められています（下の「届かないときは」を見てください）",
+    "ios-browser": "ホーム画面のアイコンから開くとONにできます",
+    unsupported: "このブラウザでは受け取れません"
+  }[state] || "";
+
+  PUSH_KINDS.forEach(kind => {
+    const input = $(`ps-kind-${kind}`);
+    if (!input) return;
+    input.checked = prefs[kind];
+    input.disabled = !on;
+  });
+  $("ps-row-projects").hidden = !isFullMemberNow();
+  $("ps-test").disabled = !on;
+}
+
+async function onPushMasterChange(event) {
+  const message = $("ps-message");
+  if (previewState) {
+    message.textContent = "見え方の確認中なので、通知の設定は変わりません。";
+    fillPushSettings();
+    return;
+  }
+  event.target.disabled = true;
+  try {
+    if (event.target.checked) {
+      const result = await turnPushOn();
+      message.textContent = result.ok ? "通知をONにしました。" : result.message;
+      if (result.ok) writeLocal(PUSH_CHOICE_KEY, "on");
+    } else {
+      await turnPushOff();
+      writeLocal(PUSH_CHOICE_KEY, "off");
+      message.textContent = "通知をOFFにしました。";
+    }
+  } finally {
+    event.target.disabled = false;
     renderPushStatus();
-    reportMyDevice(!!oneSignalRef?.User?.PushSubscription?.optedIn);
+    fillPushSettings();
+  }
+}
+
+async function onPushKindChange(event) {
+  const kind = event.target.dataset.pushKind;
+  const message = $("ps-message");
+  if (previewState) {
+    message.textContent = "見え方の確認中なので、通知の設定は変わりません。";
+    fillPushSettings();
+    return;
+  }
+  const prefs = getPushPrefs();
+  prefs[kind] = event.target.checked;
+  writeLocal(PUSH_PREFS_KEY, prefs);
+  await applyPushPrefTags();
+  message.textContent = "保存しました。";
+}
+
+async function onPushTest() {
+  const button = $("ps-test");
+  const message = $("ps-message");
+  if (previewState) {
+    message.textContent = "見え方の確認中なので、テスト通知は送りません。";
+    return;
+  }
+  button.disabled = true;
+  message.textContent = "送っています…";
+  try {
+    const { data, error } = await db.functions.invoke("send-push", {
+      // 文はサーバー側で決める（古い send-push のままだと本文なしで断られ、全員に送られることはない）
+      body: { audience: "self", url: getAppUrl() }
+    });
+    if (error) {
+      let detail = error.message;
+      try {
+        const body = await error.context?.json?.();
+        if (body?.error) detail = body.error;
+      } catch (_) { /* そのまま */ }
+      throw new Error(detail);
+    }
+    message.textContent = data?.sent === false
+      ? "この携帯がまだ通知の届け先になっていません。少し待ってから、もう一度ためしてください。"
+      : "テスト通知を送りました。数秒で届きます。届かないときは下の「通知が届かないときは」を見てください。";
+  } catch (testError) {
+    console.error("テスト通知を送れませんでした:", testError);
+    message.textContent = /本文がありません/.test(testError.message)
+      ? "テスト通知はまだ使えません（管理者が send-push を新しくすると使えます）。"
+      : "テスト通知を送れませんでした：" + testError.message;
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -977,6 +1231,7 @@ async function notifyLeads(project, id, message) {
     message: message || "様子が更新されました",
     url: `${getAppUrl()}#project-${id}`,
     audience: "leads",
+    kind: "projects",
     projectId: id
   });
   if (note.includes("送れませんでした")) alert("保存しました。" + note);
@@ -1139,7 +1394,8 @@ async function addReport(projectId, button) {
         heading: "防災Sowing 事業の報告",
         message: `${project?.name || "事業"}に新しい報告が載りました`,
         url: `${getAppUrl()}#project-${projectId}`,
-        audience: "full"
+        audience: "full",
+        kind: "projects"
       });
     }
 
@@ -1525,7 +1781,7 @@ let previewState = null;
 const PREVIEW_WRITE_METHODS = ["insert", "update", "upsert", "delete"];
 const PREVIEW_BLOCKED_RPCS = [
   "toggle_event_interest", "report_my_device", "create_member",
-  "reset_member_code", "login_with_code"
+  "reset_member_code", "login_with_code", "update_my_name"
 ];
 const PREVIEW_BLOCK_MESSAGE = "見え方の確認中なので保存しません";
 
@@ -1631,7 +1887,20 @@ async function reloadForPreview() {
 ----------------------------- */
 
 document.addEventListener("DOMContentLoaded", () => {
-  $("push-enable-btn")?.addEventListener("click", onPushEnableClick);
+  $("push-choice-on")?.addEventListener("click", () => onPushChoice("on"));
+  $("push-choice-off")?.addEventListener("click", () => onPushChoice("off"));
+  $("push-mini")?.addEventListener("click", () => {
+    switchTab("settings");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  $("settings-name-save")?.addEventListener("click", saveMyName);
+  $("settings-name")?.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) saveMyName();
+  });
+  $("ps-master")?.addEventListener("change", onPushMasterChange);
+  document.querySelectorAll("[data-push-kind]").forEach(input =>
+    input.addEventListener("change", onPushKindChange));
+  $("ps-test")?.addEventListener("click", onPushTest);
   document.querySelectorAll("[data-preview-as]").forEach(button => {
     button.addEventListener("click", () => startPreview(button.dataset.previewAs));
   });
