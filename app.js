@@ -1901,10 +1901,10 @@ function getAppUrl() {
 }
 
 // 結果を画面に出す一言を返す（失敗しても登録自体は済んでいる）
-async function notifyMembers({ heading, message, url, audience = "all", projectId = null }) {
+async function notifyMembers({ heading, message, url, audience = "all", kind = "events", projectId = null }) {
   try {
     const { data, error } = await db.functions.invoke("send-push", {
-      body: { heading, message, url, audience, project_id: projectId }
+      body: { heading, message, url, audience, kind, project_id: projectId }
     });
 
     if (error) {
@@ -2029,7 +2029,8 @@ async function addAnnouncement() {
       notifyNote = await notifyMembers({
         heading: "防災Sowing お知らせ",
         message: title,
-        url: getAppUrl()
+        url: getAppUrl(),
+        kind: "news"
       });
     }
 

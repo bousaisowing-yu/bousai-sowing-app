@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=75">
+  <link rel="stylesheet" href="style.css?v=76">
   <link rel="manifest" href="./manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -50,8 +50,8 @@
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=75" defer></script>
-  <script src="members.js?v=75" defer></script>
+  <script src="app.js?v=76" defer></script>
+  <script src="members.js?v=76" defer></script>
 </head>
 
 <body>
@@ -95,9 +95,61 @@
   <header class="site-header">
     <div class="brand">
       <img src="logo-sowing.png" alt="特定非営利活動法人 防災Sowing" class="brand-logo">
-      <p class="brand-subtitle">会員専用アプリ</p>
+      <div class="brand-right">
+        <p class="brand-subtitle">会員専用アプリ</p>
+        <button type="button" id="push-settings-btn" class="push-settings-btn" aria-label="通知の設定" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M10.3 3h3.4l.5 2.4 1.9.8 2-1.4 2.4 2.4-1.4 2 .8 1.9 2.4.5v3.4l-2.4.5-.8 1.9 1.4 2-2.4 2.4-2-1.4-1.9.8-.5 2.4h-3.4l-.5-2.4-1.9-.8-2 1.4-2.4-2.4 1.4-2-.8-1.9L3 13.7v-3.4l2.4-.5.8-1.9-1.4-2 2.4-2.4 2 1.4 1.9-.8z"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+        </button>
+      </div>
     </div>
   </header>
+
+  <!-- 通知の設定（⚙ から開く） -->
+  <div id="push-settings" class="push-settings" hidden>
+    <div class="push-settings-backdrop" data-close-push-settings></div>
+    <div class="push-settings-sheet" id="push-settings-sheet" role="dialog" aria-modal="true" aria-labelledby="push-settings-title">
+      <span class="push-settings-arrow" id="push-settings-arrow" aria-hidden="true"></span>
+      <div class="push-settings-head">
+        <h2 id="push-settings-title">通知の設定</h2>
+        <button type="button" class="push-settings-close" data-close-push-settings aria-label="閉じる">×</button>
+      </div>
+
+      <div class="ps-row ps-master">
+        <div>
+          <p class="ps-label">通知を受け取る</p>
+          <p class="ps-sub" id="ps-master-note">この携帯に通知が届きます</p>
+        </div>
+        <label class="ps-switch"><input type="checkbox" id="ps-master"><span></span></label>
+      </div>
+
+      <p class="ps-section">受け取る通知</p>
+      <div class="ps-row">
+        <p class="ps-label">新しいイベント・イベントの変更</p>
+        <label class="ps-switch"><input type="checkbox" id="ps-kind-events" data-push-kind="events"><span></span></label>
+      </div>
+      <div class="ps-row">
+        <p class="ps-label">お知らせ</p>
+        <label class="ps-switch"><input type="checkbox" id="ps-kind-news" data-push-kind="news"><span></span></label>
+      </div>
+      <div class="ps-row" id="ps-row-projects" hidden>
+        <p class="ps-label">事業の進み具合・報告<small>（正会員）</small></p>
+        <label class="ps-switch"><input type="checkbox" id="ps-kind-projects" data-push-kind="projects"><span></span></label>
+      </div>
+
+      <button type="button" id="ps-test" class="secondary-button ps-test">テスト通知を送る</button>
+      <p id="ps-message" class="ps-message" aria-live="polite"></p>
+
+      <details class="ps-help">
+        <summary>通知が届かないときは</summary>
+        <ol>
+          <li>iPhoneは、ホーム画面に追加した「防災Sowing」のアイコンから開いてください（Safariで開いたままだと届きません）。</li>
+          <li>携帯の設定で通知が許可されているか確かめてください。iPhone：「設定」→「通知」→「防災Sowing」→「通知を許可」をON。</li>
+          <li>おやすみモードや集中モードがONだと、通知が表示されないことがあります。</li>
+          <li>上の「テスト通知を送る」で届くか確かめられます。それでも届かないときは、管理者に知らせてください。</li>
+        </ol>
+      </details>
+    </div>
+  </div>
 
   <main class="container">
     <section class="hero-panel">
@@ -137,18 +189,27 @@
     </nav>
 
     <section id="events-page" class="page">
-      <!-- 通知のON/OFF（会員みんなに、いつも表示） -->
+      <!-- 通知：はじめての人には「受け取る／受け取らない」を聞く。選んだ後は小さな表示と⚙だけ -->
       <div id="push-enable-box" class="push-status-card is-off" hidden>
         <div class="push-status-row">
           <span class="push-status-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M6 16V10.5a6 6 0 0 1 12 0V16l1.8 2.2H4.2z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M10 21h4"/></svg></span>
           <div class="push-status-texts">
-            <p class="push-status-label">通知：<strong id="push-status-value">確認中…</strong></p>
-            <p id="push-status-note" class="push-status-note"></p>
+            <p class="push-status-label" id="push-choice-title">通知を受け取りますか？</p>
+            <p id="push-status-note" class="push-status-note">イベントやお知らせが出た時に、この携帯に通知が届きます。</p>
           </div>
         </div>
-        <button id="push-enable-btn" class="push-enable-btn" type="button" hidden>通知を受け取る</button>
+        <div class="push-choice-buttons" id="push-choice-buttons">
+          <button id="push-choice-on" class="push-enable-btn" type="button">受け取る（ON）</button>
+          <button id="push-choice-off" class="push-choice-off" type="button">受け取らない（OFF）</button>
+        </div>
         <p id="push-enable-help" class="push-enable-help" hidden></p>
       </div>
+
+      <button type="button" id="push-mini" class="push-mini" hidden>
+        <span class="push-mini-dot"></span>
+        <span>通知：<strong id="push-mini-value">ON</strong></span>
+        <span class="push-mini-gear">⚙ 設定</span>
+      </button>
 
       <div class="panel events-head">
         <p class="events-head-label">イベント情報</p>

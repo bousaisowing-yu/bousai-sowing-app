@@ -66,8 +66,25 @@ Deno.serve(async (req) => {
     return reply({ error: "送る内容が読み取れません" }, 400);
   }
 
-  // audience: "all"（全員）／"full"（正会員だけ）／"leads"（その事業の担当者だけ）
-  const audience = input.audience === "full" || input.audience === "leads" ? input.audience : "all";
+  // audience: "all"（全員）／"full"（正会員だけ）／"leads"（その事業の担当者だけ）／"self"（自分の携帯だけ：テスト通知）
+  const audience =
+    input.audience === "full" || input.audience === "leads" || input.audience === "self"
+      ? input.audience
+      : "all";
+
+  // kind: 通知の種類。会員が「通知の設定」で切った種類には送らない
+  const kind =
+    input.kind === "news" || input.kind === "projects" || input.kind === "events"
+      ? input.kind
+      : audience === "full" || audience === "leads" ? "projects" : "events";
+  // 「この種類を切っていない人」＝ 印がまだ無い人 または 印が "0" 以外の人
+  // （OneSignal の filters は OR で区切った「かたまり」ごとに AND で調べる）
+  const kindKey = `notify_${kind}`;
+  const withKind = (base: Record<string, string>[]) => [
+    ...base, { field: "tag", key: kindKey, relation: "not_exists" },
+    { operator: "OR" },
+    ...base, { field: "tag", key: kindKey, relation: "!=", value: "0" },
+  ];
 
   const { data: isAdmin, error: adminError } = await asCaller.rpc("is_admin");
   if (adminError) {
@@ -75,7 +92,13 @@ Deno.serve(async (req) => {
     return reply({ error: `管理者の確認に失敗しました（${adminError.message}）` }, 500);
   }
 
-  if (!isAdmin) {
+  // テスト通知：会員なら誰でも、自分の携帯にだけ送れる
+  let selfId = "";
+  if (audience === "self") {
+    const { data: me } = await asCaller.rpc("get_my_member");
+    selfId = String((Array.isArray(me) ? me[0] : me)?.id ?? "");
+    if (!selfId) return reply({ error: "会員としてログインしていません" }, 403);
+  } else if (!isAdmin) {
     // 正会員は「正会員だけ」への通知（事業の報告など）なら送れる
     const { data: isFull } = await asCaller.rpc("is_full_member");
     if (audience === "all" || !isFull) {
@@ -83,8 +106,12 @@ Deno.serve(async (req) => {
     }
   }
 
-  const heading = cleanText(input.heading, 60) || "防災Sowingからのお知らせ";
-  const message = cleanText(input.message, 200);
+  const heading = audience === "self"
+    ? "防災Sowing テスト通知"
+    : cleanText(input.heading, 60) || "防災Sowingからのお知らせ";
+  const message = audience === "self"
+    ? "これはテストです。通知は正しく届いています。"
+    : cleanText(input.message, 200);
   if (!message) return reply({ error: "通知の本文がありません" }, 400);
 
   // 開くページはこのアプリの中だけに限る
@@ -124,13 +151,17 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       app_id: appId,
       target_channel: "push",
-      ...(audience === "leads"
+      ...(audience === "self"
+        // 自分の携帯だけ（テスト通知）
+        ? { include_aliases: { external_id: [selfId] } }
+        : audience === "leads"
         // 担当者の端末だけ（アプリがログイン時に会員の番号で結びつけている）
         ? { include_aliases: { external_id: leadIds } }
         : audience === "full"
-        // 正会員としてログインした端末だけ（アプリがログイン時に印を付ける）
-        ? { filters: [{ field: "tag", key: "member_type", relation: "=", value: "full" }] }
-        : { included_segments: ["Total Subscriptions"] }),
+        // 正会員としてログインした端末だけ（アプリがログイン時に印を付ける）。通知の設定で切った人は除く
+        ? { filters: withKind([{ field: "tag", key: "member_type", relation: "=", value: "full" }]) }
+        // 全員。通知の設定でこの種類を切った人は除く
+        : { filters: withKind([]) }),
       headings: { en: heading, ja: heading },
       contents: { en: message, ja: message },
       url,
