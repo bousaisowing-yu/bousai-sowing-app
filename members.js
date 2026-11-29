@@ -1634,9 +1634,6 @@ function buildInviteMessage(name, code, memberType) {
     "③ できたアイコンから開いて、コードを入れる",
     `【コード：${formatMemberCode(code)}】`,
     "",
-    "④ イベント画面の上に出る「受け取る（ON）」→「許可」",
-    "（あとから下の「設定」タブで変えられます）",
-    "",
     "つまずいたら、連絡ください！"
   ].join("\n");
 }
