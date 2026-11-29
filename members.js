@@ -429,7 +429,10 @@ function renderPushStatus() {
   }
 
   const state = currentPushState();
-  const ask = needsPushChoice(state);
+  renderInstallCard();
+  // iPhone で Safari のまま開いている時は通知が使えないので、通知の箱は出さず
+  // 「ホーム画面に追加してね」の案内だけにする
+  const ask = state !== "ios-browser" && needsPushChoice(state);
   const help = $("push-enable-help");
   const buttons = $("push-choice-buttons");
 
@@ -464,6 +467,46 @@ function renderPushStatus() {
   }
 
   fillPushSettings();
+}
+
+/* ホーム画面のアイコンから開いていない人に、追加の仕方を出す（× でこの携帯では消せる） */
+const INSTALL_HIDE_KEY = "bousai-install-card-hidden";
+
+function isStandaloneApp() {
+  return window.matchMedia?.("(display-mode: standalone)").matches ||
+    window.matchMedia?.("(display-mode: fullscreen)").matches ||
+    window.navigator.standalone === true;
+}
+
+function isAndroidDevice() {
+  return /Android/i.test(navigator.userAgent);
+}
+
+/* 案内に出す実物そっくりのアイコン */
+const ICON_IOS_SHARE = '<span class="install-icon" aria-label="共有ボタン"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#007aff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 9.5H6.5a1.5 1.5 0 0 0-1.5 1.5v8.5A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V11a1.5 1.5 0 0 0-1.5-1.5h-2"/><path d="M12 14.5V2.8"/><path d="M8.3 6.3 12 2.6l3.7 3.7"/></svg></span>';
+const ICON_ANDROID_MENU = '<span class="install-icon" aria-label="メニュー（点が縦に3つ）"><svg viewBox="0 0 24 24" width="20" height="20" fill="#3c4043" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></span>';
+
+function renderInstallCard() {
+  const card = $("install-card");
+  if (!card) return;
+
+  const show = !!currentMember && !isStandaloneApp() && !readLocal(INSTALL_HIDE_KEY, false);
+  card.hidden = !show;
+  if (!show) return;
+
+  const ios = isIOSDevice();
+  const android = isAndroidDevice();
+  const steps = [];
+  if (ios || !android) {
+    steps.push(`<div class="install-step"><span class="install-os">iPhone・iPad</span>
+      <span>画面の共有ボタン ${ICON_IOS_SHARE} →「<b>ホーム画面に追加</b>」→「追加」</span></div>`);
+  }
+  if (android || !ios) {
+    steps.push(`<div class="install-step"><span class="install-os">Android</span>
+      <span>右上の ${ICON_ANDROID_MENU} →「<b>ホーム画面に追加</b>」または「<b>アプリをインストール</b>」</span></div>`);
+  }
+  steps.push('<p class="install-after">追加したら、ホーム画面の「防災Sowing」のアイコンから開いてください。</p>');
+  $("install-steps").innerHTML = steps.join("");
 }
 
 function updatePushButton(OneSignal) {
@@ -1888,6 +1931,10 @@ async function reloadForPreview() {
 ----------------------------- */
 
 document.addEventListener("DOMContentLoaded", () => {
+  $("install-close")?.addEventListener("click", () => {
+    writeLocal(INSTALL_HIDE_KEY, true);
+    renderInstallCard();
+  });
   $("push-choice-on")?.addEventListener("click", () => onPushChoice("on"));
   $("push-choice-off")?.addEventListener("click", () => onPushChoice("off"));
   $("push-mini")?.addEventListener("click", () => {

@@ -4060,3 +4060,74 @@ body.pj-modal-open {
   line-height: 1.6;
 }
 .ps-help li + li { margin-top: 4px; }
+
+/* ホーム画面に追加してね */
+.install-card {
+  position: relative;
+  margin: 0 0 14px;
+  padding: 14px 44px 14px 16px;
+  border-radius: 18px;
+  background: #eef5ff;
+  border: 1.5px solid #b9d2f2;
+  color: #1f3b5c;
+}
+.install-card[hidden] { display: none; }
+.install-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .8);
+  color: #4a6585;
+  font-size: 20px;
+  line-height: 1;
+}
+.install-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1d4f8a;
+}
+.install-note {
+  margin: 4px 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.install-step {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  margin-top: 6px;
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+.install-os {
+  flex-shrink: 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #1d4f8a;
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.install-after {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: #4a6585;
+}
+
+.install-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 2px;
+  vertical-align: middle;
+  background: #fff;
+  border: 1px solid #d0d5dd;
+  border-radius: 7px;
+}

@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=78">
+  <link rel="stylesheet" href="style.css?v=82">
   <link rel="manifest" href="./manifest.json">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -50,8 +50,8 @@
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js?v=78" defer></script>
-  <script src="members.js?v=78" defer></script>
+  <script src="app.js?v=82" defer></script>
+  <script src="members.js?v=82" defer></script>
 </head>
 
 <body>
@@ -141,6 +141,14 @@
     </nav>
 
     <section id="events-page" class="page">
+      <!-- ホーム画面のアイコンから開いていない人に「ホーム画面に追加してね」 -->
+      <div id="install-card" class="install-card" hidden>
+        <button type="button" id="install-close" class="install-close" aria-label="この案内を閉じる">×</button>
+        <p class="install-title">ホーム画面への追加のお願い</p>
+        <p class="install-note">ホーム画面に追加していただくと、アイコンからすぐに開けて便利です。</p>
+        <div class="install-steps" id="install-steps"></div>
+      </div>
+
       <!-- 通知：はじめての人には「受け取る／受け取らない」を聞く。選んだ後は小さな表示と⚙だけ -->
       <div id="push-enable-box" class="push-status-card is-off" hidden>
         <div class="push-status-row">
