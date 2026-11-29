@@ -284,7 +284,7 @@ function hideGate() {
 }
 
 async function joinAsMember() {
-  const code = $("gate-code").value.replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  const code = $("gate-code").value.normalize("NFKC").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
 
   if (!code) {
     showMessage("gate-message", "会員コードを入力してください。", true);
@@ -1631,8 +1631,10 @@ function buildInviteMessage(name, code, memberType) {
     "・iPhone：下の共有ボタン（□に↑）→「ホーム画面に追加」",
     "・Android：右上「︙」→「ホーム画面に追加」",
     "",
-    "③ できたアイコンから開いて、コードを入れる",
-    `【コード：${formatMemberCode(code)}】`,
+    "③ できたアイコンから開いて、下のコードを入れる",
+    "（コードを長押しでコピーできます）",
+    "",
+    String(code || ""),
     "",
     "つまずいたら、連絡ください！"
   ].join("\n");
