@@ -255,8 +255,8 @@ function applyMemberUI() {
     }
   }
 
-  // 会員でなくなったら（ログアウトなど）通知ボタンも隠す
-  if (!currentMember && $("push-enable-box")) $("push-enable-box").hidden = true;
+  // 通知のON/OFF表示（会員でなければ隠す）
+  renderPushStatus();
 
   if ($("add-project-button")) $("add-project-button").hidden = !isAdmin;
 
@@ -359,60 +359,112 @@ function linkOneSignal() {
   });
 }
 
-/* 「あとで」を押した人が、あとから自分で通知をONにできるボタン */
-function updatePushButton(OneSignal) {
-  const box = $("push-enable-box");
-  if (!box) return;
-  const on = !!OneSignal.Notifications?.permission &&
-    !!OneSignal.User?.PushSubscription?.optedIn;
-  box.hidden = on || !currentMember;
+/* 通知のON/OFFを、イベントページの一番上に表示する（会員みんな） */
+let oneSignalRef = null;
+
+function pushSupported() {
+  return typeof Notification !== "undefined" && "serviceWorker" in navigator;
 }
 
-let pushButtonReady = false;
+function currentPushState() {
+  if (previewState) return "off";
+  if (!pushSupported()) return isIOSDevice() ? "ios-browser" : "unsupported";
+  if (Notification.permission === "denied") return "denied";
+  if (oneSignalRef) {
+    const on = !!oneSignalRef.Notifications?.permission &&
+      !!oneSignalRef.User?.PushSubscription?.optedIn;
+    return on ? "on" : "off";
+  }
+  return Notification.permission === "granted" ? "checking" : "off";
+}
+
+function renderPushStatus() {
+  const box = $("push-enable-box");
+  if (!box) return;
+
+  if (!currentMember) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+
+  const state = currentPushState();
+  const value = $("push-status-value");
+  const note = $("push-status-note");
+  const button = $("push-enable-btn");
+
+  const texts = {
+    on: ["ON", "イベントやお知らせが届きます。"],
+    off: ["OFF", "ONにすると、イベントやお知らせが届きます。"],
+    checking: ["確認中…", ""],
+    denied: ["OFF", "携帯の設定で通知が止められています。下のボタンで直し方を確認できます。"],
+    "ios-browser": ["OFF", "iPhoneでは、ホーム画面に追加した「防災Sowing」のアイコンから開くと、通知をONにできます。"],
+    unsupported: ["OFF", "このブラウザでは通知を受け取れません。スマホのSafariかChromeで開いてください。"]
+  };
+  const [label, text] = texts[state] || texts.off;
+
+  value.textContent = label;
+  note.textContent = text;
+  note.hidden = !text;
+  box.classList.toggle("is-on", state === "on");
+  box.classList.toggle("is-off", state !== "on");
+  button.hidden = !(state === "off" || state === "denied");
+}
+
+function updatePushButton(OneSignal) {
+  if (OneSignal) oneSignalRef = OneSignal;
+  renderPushStatus();
+}
+
 function setupPushButton(OneSignal) {
+  if (OneSignal) oneSignalRef = OneSignal;
+  renderPushStatus();
+}
+
+async function onPushEnableClick() {
   const button = $("push-enable-btn");
   const help = $("push-enable-help");
-  if (!button || pushButtonReady) return;
-  pushButtonReady = true;
+  if (help) help.hidden = true;
 
-  button.addEventListener("click", async () => {
-    if (help) help.hidden = true;
+  const showHelp = text => {
+    if (!help) return;
+    help.textContent = text;
+    help.hidden = false;
+  };
 
-    // 携帯の確認で「許可しない」を選んだ場合は、アプリからはもう聞けない
-    if (typeof Notification !== "undefined" && Notification.permission === "denied") {
-      if (help) {
-        help.textContent = isIOSDevice()
-          ? "通知が止められています。iPhoneの「設定」→「通知」→「防災Sowing」を開き、「通知を許可」をONにしてください。"
-          : "通知が止められています。ブラウザやスマホの設定で、このアプリの通知を「許可」にしてください。";
-        help.hidden = false;
-      }
-      return;
+  if (previewState) {
+    showHelp("見え方の確認中なので、通知の設定は変わりません。");
+    return;
+  }
+
+  // 携帯の確認で「許可しない」を選んだ場合は、アプリからはもう聞けない
+  if (pushSupported() && Notification.permission === "denied") {
+    showHelp(isIOSDevice()
+      ? "iPhoneの「設定」→「通知」→「防災Sowing」を開き、「通知を許可」をONにしてください。"
+      : "ブラウザやスマホの設定で、このアプリの通知を「許可」にしてください。");
+    return;
+  }
+
+  if (!oneSignalRef) {
+    showHelp("準備中です。数秒たってから、もう一度押してください。");
+    return;
+  }
+
+  button.disabled = true;
+  try {
+    if (!oneSignalRef.Notifications.permission) {
+      await oneSignalRef.Notifications.requestPermission();
     }
-
-    if (typeof Notification === "undefined" && isIOSDevice()) {
-      if (help) {
-        help.textContent = "iPhoneでは、ホーム画面に追加した「防災Sowing」のアイコンから開くと、通知をONにできます。";
-        help.hidden = false;
-      }
-      return;
+    if (oneSignalRef.Notifications.permission && !oneSignalRef.User.PushSubscription.optedIn) {
+      await oneSignalRef.User.PushSubscription.optIn();
     }
-
-    button.disabled = true;
-    try {
-      if (!OneSignal.Notifications.permission) {
-        await OneSignal.Notifications.requestPermission();
-      }
-      if (OneSignal.Notifications.permission && !OneSignal.User.PushSubscription.optedIn) {
-        await OneSignal.User.PushSubscription.optIn();
-      }
-    } catch (error) {
-      console.error("通知をONにできませんでした:", error);
-    } finally {
-      button.disabled = false;
-      updatePushButton(OneSignal);
-      reportMyDevice(!!OneSignal.User?.PushSubscription?.optedIn);
-    }
-  });
+  } catch (error) {
+    console.error("通知をONにできませんでした:", error);
+  } finally {
+    button.disabled = false;
+    renderPushStatus();
+    reportMyDevice(!!oneSignalRef?.User?.PushSubscription?.optedIn);
+  }
 }
 
 function isIOSDevice() {
@@ -1531,7 +1583,6 @@ function startPreview(memberType) {
     `いま「${memberType}」からの見え方を表示しています（見るだけ・保存されません）`;
   $("preview-banner").hidden = false;
   $("admin-tab").hidden = true;
-  if ($("push-enable-box")) $("push-enable-box").hidden = true;
   document.body.classList.add("previewing");
 
   hideGate();
@@ -1580,6 +1631,7 @@ async function reloadForPreview() {
 ----------------------------- */
 
 document.addEventListener("DOMContentLoaded", () => {
+  $("push-enable-btn")?.addEventListener("click", onPushEnableClick);
   document.querySelectorAll("[data-preview-as]").forEach(button => {
     button.addEventListener("click", () => startPreview(button.dataset.previewAs));
   });
