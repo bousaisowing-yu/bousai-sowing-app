@@ -4131,3 +4131,126 @@ body.pj-modal-open {
   border: 1px solid #d0d5dd;
   border-radius: 7px;
 }
+
+/* イベント：過去の活動 */
+.past-events-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 10px 0 0;
+  padding: 6px 14px;
+  border: 1.5px solid #d3dfd2;
+  border-radius: 999px;
+  background: white;
+  color: var(--green);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+#events-page .panel.past-events {
+  margin-top: 14px;
+  padding: 18px 18px 16px;
+  border-radius: 22px;
+  background: white;
+  box-shadow: var(--shadow);
+  scroll-margin-top: 80px;
+}
+
+.past-events-title {
+  margin: 0 0 4px;
+  color: var(--green);
+  font-size: 18px;
+}
+
+.past-events-fold summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 2px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.past-events-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.past-events-chevron {
+  font-size: 20px;
+  line-height: 1;
+  transition: transform 0.2s;
+}
+
+.past-events-fold[open] .past-events-chevron {
+  transform: rotate(180deg);
+}
+
+.past-events-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.past-event-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.past-event-date {
+  flex-shrink: 0;
+  min-width: 5.5em;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.past-event-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.past-event-main strong {
+  display: block;
+  color: #3d4a3c;
+}
+
+.past-event-main small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.past-event-delete {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border: 1.5px solid #e6c9c9;
+  border-radius: 999px;
+  background: white;
+  color: #b33a3a;
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.past-events-instagram {
+  display: block;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f58529, #dd2a7b 50%, #8134af);
+  color: white;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.past-events-jump[hidden],
+.past-events[hidden],
+.past-events-fold[hidden],
+.past-events-instagram[hidden] {
+  display: none !important;
+}
