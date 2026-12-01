@@ -846,13 +846,13 @@ article.event-card.ec {
   color: white;
 }
 
-.admin-section label {
+:is(.admin-section, .ev-modal-body) label {
   margin: 12px 0 5px;
   font-size: 14px;
 }
 
-.admin-section input,
-.admin-section textarea {
+:is(.admin-section, .ev-modal-body) input,
+:is(.admin-section, .ev-modal-body) textarea {
   padding: 11px 12px;
 }
 
@@ -908,7 +908,7 @@ article.event-card.ec {
   gap: 8px;
 }
 
-.admin-section .option-tile {
+:is(.admin-section, .ev-modal-body) .option-tile {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -948,7 +948,7 @@ article.event-card.ec {
   font-weight: 700;
 }
 
-.admin-section .option-tile:has(input:checked) {
+:is(.admin-section, .ev-modal-body) .option-tile:has(input:checked) {
   border-color: var(--green);
   background: var(--green-soft);
   color: var(--green);
@@ -959,7 +959,7 @@ article.event-card.ec {
   opacity: 1;
 }
 
-.admin-section .option-tile:has(input:checked)::after {
+:is(.admin-section, .ev-modal-body) .option-tile:has(input:checked)::after {
   content: "✓";
   position: absolute;
   top: 5px;
@@ -981,7 +981,7 @@ article.event-card.ec {
   gap: 7px;
 }
 
-.admin-section .tag-chip {
+:is(.admin-section, .ev-modal-body) .tag-chip {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -1000,7 +1000,7 @@ article.event-card.ec {
   -webkit-tap-highlight-color: transparent;
 }
 
-.admin-section .tag-chip:has(input:checked) {
+:is(.admin-section, .ev-modal-body) .tag-chip:has(input:checked) {
   border-color: var(--green);
   background: var(--green);
   color: white;
@@ -4288,4 +4288,45 @@ body.pj-modal-open {
   font-weight: 700;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
   animation: pj-pop 0.18s ease-out;
+}
+
+/* 「通知」「マーク」などが ON か OFF か、文字でもわかるように */
+.option-tile-label::after {
+  content: "OFF";
+  display: block;
+  width: fit-content;
+  margin: 4px auto 0;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #eceeec;
+  color: #8a918a;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.option-tile:has(input:checked) .option-tile-label::after {
+  content: "ON";
+  background: var(--green);
+  color: white;
+}
+
+.tag-chip::before {
+  content: "";
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #c9d2c8;
+  border-radius: 5px;
+  background: white;
+}
+
+.tag-chip:has(input:checked)::before {
+  content: "✓";
+  border-color: white;
+  background: white;
+  color: var(--green);
+  font-size: 12px;
+  line-height: 13px;
+  text-align: center;
+  font-weight: 700;
 }
