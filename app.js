@@ -841,12 +841,63 @@ async function toggleEventInterest(id) {
    イベント画面の再描画
 ----------------------------- */
 
-function renderAllEventViews() {
-  $("events-list").innerHTML = allEvents.length
-    ? renderEventCards(allEvents)
-    : '<p class="muted">現在、登録されているイベントはありません。</p>';
+// 過去の活動の Instagram（URL を入れるとボタンが出ます）
+const INSTAGRAM_URL = "";
 
+function todayDateText() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+// 開催日が今日より前なら「終わったイベント」（日付がないものは予定のまま）
+function isPastEvent(event) {
+  const date = String(event.event_date || "").slice(0, 10);
+  return !!date && date < todayDateText();
+}
+
+function renderAllEventViews() {
+  const upcoming = allEvents.filter(event => !isPastEvent(event));
+  const past = allEvents.filter(isPastEvent)
+    .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)));
+
+  $("events-list").innerHTML = upcoming.length
+    ? renderEventCards(upcoming)
+    : '<p class="muted">現在、予定されているイベントはありません。</p>';
+
+  renderPastEvents(past);
   renderCalendar();
+}
+
+function renderPastEvents(past) {
+  const section = $("past-events");
+  if (!section) return;
+
+  const instagram = $("past-events-instagram");
+  if (instagram) {
+    instagram.hidden = !INSTAGRAM_URL;
+    if (INSTAGRAM_URL) instagram.href = INSTAGRAM_URL;
+  }
+
+  $("past-events-label").textContent = `終わったイベント（${past.length}件）`;
+  $("past-events-fold").hidden = !past.length;
+  $("past-events-list").innerHTML = past.map(event => {
+    const count = getEventMembers(event.id).length;
+    return `
+      <li class="past-event-row">
+        <span class="past-event-date">${escapeHTML(formatEventBandDate(event.event_date))}</span>
+        <span class="past-event-main">
+          <strong>${escapeHTML(event.title)}</strong>
+          <small>${event.location ? escapeHTML(event.location) + "・" : ""}参加 ${count}人</small>
+        </span>
+        ${isAdmin
+          ? `<button type="button" class="past-event-delete" data-action="delete-event" data-id="${escapeHTML(event.id)}" aria-label="${escapeHTML(event.title)}を削除">削除</button>`
+          : ""}
+      </li>`;
+  }).join("");
+
+  // 終わったイベントも Instagram もないときは、まるごと隠す
+  section.hidden = !past.length && !INSTAGRAM_URL;
+  if ($("past-events-jump")) $("past-events-jump").hidden = section.hidden;
 }
 
 /* -----------------------------
@@ -2705,6 +2756,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (button.id === "event-list-view-button") {
       event.preventDefault();
       setEventView("list");
+      return;
+    }
+
+    if (button.id === "past-events-jump") {
+      event.preventDefault();
+      if ($("events-calendar") && !$("events-calendar").hidden) setEventView("list");
+      $("past-events")?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
 
