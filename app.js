@@ -842,7 +842,7 @@ async function toggleEventInterest(id) {
 ----------------------------- */
 
 // 過去の活動の Instagram（URL を入れるとボタンが出ます）
-const INSTAGRAM_URL = "";
+const INSTAGRAM_URL = "https://www.instagram.com/bousai.sowing/";
 
 function todayDateText() {
   const now = new Date();
