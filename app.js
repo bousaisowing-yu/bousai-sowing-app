@@ -2591,8 +2591,10 @@ async function logout() {
    イベントの共有（LINEなど）
 ----------------------------- */
 
+// LINE で開いたとき、LINE の中のブラウザではなく Safari／Chrome で開くように
+// 「?openExternalBrowser=1」を付ける（会員コードを入れ直さなくてよくなる）
 function getEventShareUrl(id) {
-  return `${location.origin}${location.pathname}#event-${id}`;
+  return `${location.origin}${location.pathname}?openExternalBrowser=1#event-${id}`;
 }
 
 async function shareEvent(id) {
