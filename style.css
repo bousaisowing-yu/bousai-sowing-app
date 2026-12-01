@@ -4134,18 +4134,38 @@ body.pj-modal-open {
 
 /* イベント：過去の活動 */
 .past-events-jump {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
   margin: 10px 0 0;
-  padding: 6px 14px;
-  border: 1.5px solid #d3dfd2;
+  padding: 8px 14px;
+  border: 2px solid var(--green);
   border-radius: 999px;
   background: white;
   color: var(--green);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 700;
+  box-shadow: 0 2px 0 rgba(24, 61, 43, 0.12);
+  cursor: pointer;
+}
+
+.past-events-jump svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.past-events-jump .past-events-jump-arrow {
+  width: 18px;
+  height: 18px;
+}
+
+.past-events-jump:active {
+  background: var(--green-soft);
 }
 
 #events-page .panel.past-events {
