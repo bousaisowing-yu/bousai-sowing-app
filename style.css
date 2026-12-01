@@ -4254,3 +4254,38 @@ body.pj-modal-open {
 .past-events-instagram[hidden] {
   display: none !important;
 }
+
+/* イベント編集の窓 */
+.ev-modal .ev-modal-card {
+  max-width: 560px;
+}
+
+.ev-modal-body .form-block {
+  margin-top: 4px;
+}
+
+.ev-modal-body .sticky-save {
+  position: sticky;
+  bottom: -16px;
+  padding: 10px 0 12px;
+  background: white;
+}
+
+.ev-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  z-index: 1100;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 48px);
+  padding: 10px 18px;
+  border-radius: 16px;
+  font-size: 14px;
+  text-align: center;
+  background: var(--green);
+  color: white;
+  font-weight: 700;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  animation: pj-pop 0.18s ease-out;
+}

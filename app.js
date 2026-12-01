@@ -1692,18 +1692,76 @@ function startEditEvent(id) {
 
   $("event-edit-cancel-button").hidden = false;
 
-  showMessage("event-admin-message", "イベントを編集中です。");
+  showMessage("event-admin-message", "");
 
-  switchTab("admin");
-  setAdminSection("events");
+  // 編集は、いまの画面の上にポンと出る窓で行う
+  openEventEditModal(event.title);
+}
 
-  $("event-title").scrollIntoView({
-    behavior: "smooth",
-    block: "center"
-  });
+/* イベント編集の窓：管理画面の登録フォームをそのまま窓に移して使う */
+let eventModalPlaceholder = null;
+
+function openEventEditModal(title) {
+  const section = $("admin-section-events");
+  if (!section) return;
+  closeEventEditModal();
+
+  const modal = document.createElement("div");
+  modal.id = "event-edit-modal";
+  modal.className = "pj-modal ev-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "イベントを編集");
+  modal.innerHTML = `
+    <button type="button" class="pj-modal-backdrop" data-event-modal-close aria-label="閉じる"></button>
+    <div class="pj-modal-card ev-modal-card">
+      <div class="pj-modal-head">
+        <div>
+          <p class="pj-modal-project">${escapeHTML(title || "")}</p>
+          <h3>イベントを編集</h3>
+        </div>
+        <button type="button" class="pj-modal-x" data-event-modal-close aria-label="閉じる">×</button>
+      </div>
+      <div class="ev-modal-body"></div>
+    </div>
+  `;
+
+  // 見出し以外（入力欄・保存ボタン・メッセージ）を窓へ移す
+  const body = modal.querySelector(".ev-modal-body");
+  eventModalPlaceholder = document.createComment("event-form");
+  const parts = [...section.children].filter(el => !el.matches(".eyebrow, h2"));
+  parts[0]?.before(eventModalPlaceholder);
+  parts.forEach(el => body.appendChild(el));
+
+  document.body.appendChild(modal);
+  document.body.classList.add("pj-modal-open");
+  modal.querySelector(".pj-modal-card").scrollTop = 0;
+}
+
+function closeEventEditModal() {
+  const modal = $("event-edit-modal");
+  if (!modal) return;
+
+  const body = modal.querySelector(".ev-modal-body");
+  if (eventModalPlaceholder?.parentNode) {
+    [...body.children].forEach(el => eventModalPlaceholder.before(el));
+    eventModalPlaceholder.remove();
+  }
+  eventModalPlaceholder = null;
+  modal.remove();
+  if (!document.querySelector(".pj-modal")) document.body.classList.remove("pj-modal-open");
+}
+
+function showEventToast(text) {
+  const toast = document.createElement("div");
+  toast.className = "ev-toast";
+  toast.textContent = text;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 2600);
 }
 
 function cancelEditEvent() {
+  closeEventEditModal();
   editingEventId = null;
   currentEventImageUrl = "";
 
@@ -1915,6 +1973,7 @@ async function addEvent() {
     const wasEditing = !!editingEventId;
 
     cancelEditEvent();
+    if (wasEditing) showEventToast("イベントを更新しました！" + notifyNote);
 
     showMessage(
       "event-admin-message",
@@ -2697,6 +2756,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   cancelButton.hidden = true;
 
   cancelButton.addEventListener("click", cancelEditEvent);
+
+  // 編集の窓：外側・×・Esc で閉じる
+  document.addEventListener("click", event => {
+    if (event.target.closest("[data-event-modal-close]")) cancelEditEvent();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && $("event-edit-modal")) cancelEditEvent();
+  });
 
   eventButton.insertAdjacentElement("afterend", cancelButton);
 
