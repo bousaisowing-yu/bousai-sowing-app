@@ -102,6 +102,24 @@ function parseProgressTitle(title) {
   return { date, time, place, text: rest };
 }
 
+/* 進捗の並び順：日付のないものがいちばん上（書いた順）、そのあとは日付の近い順（同じ日は時間の早い順） */
+function sortStagesByDate(list) {
+  const keyOf = stage => {
+    const parts = parseProgressTitle(stage.title);
+    if (!parts.date) return { hasDate: 0, key: "" };
+    const t = splitProgressTime(parts.time);
+    const hhmm = t.sh ? `${t.sh.padStart(2, "0")}${(t.sm || "00").padStart(2, "0")}` : "0000";
+    return { hasDate: 1, key: `${parts.date} ${hhmm}` };
+  };
+  return list
+    .map(stage => ({ stage, ...keyOf(stage) }))
+    .sort((a, b) =>
+      a.hasDate - b.hasDate ||
+      a.key.localeCompare(b.key) ||
+      (Number(a.stage.sort_order) || 0) - (Number(b.stage.sort_order) || 0))
+    .map(item => item.stage);
+}
+
 /* 時間は数字だけ入れる：［14］時［00］分 〜 ［16］時［30］分 */
 function splitProgressTime(time) {
   const one = String.raw`(午前|午後)?(\d{1,2})(?:[:：](\d{1,2})|時(?:(\d{1,2})分|(半))?)`;
@@ -1048,7 +1066,7 @@ function renderProjectCard(project) {
   const sid = escapeHTML(id);
   const stages = projectStages.filter(stage => String(stage.project_id) === id);
   const reports = projectReports.filter(report => String(report.project_id) === id);
-  const activeStages = stages.filter(stage => !stage.done);
+  const activeStages = sortStagesByDate(stages.filter(stage => !stage.done));
   const doneStages = stages.filter(stage => stage.done);
   const editable = canEditProject(id);
   const leadNames = (project.lead_names || []).filter(Boolean);
