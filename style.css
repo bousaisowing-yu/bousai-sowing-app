@@ -4310,3 +4310,17 @@ body.pj-modal-open {
   animation: pj-pop 0.18s ease-out;
 }
 
+
+/* LINE の中で開いたときの案内（会員コードの画面の上） */
+.gate-line-box {
+  margin: 0 0 18px;
+  padding: 14px 14px 12px;
+  border: 2px solid #f0b429;
+  border-radius: 14px;
+  background: #fff8e6;
+  text-align: left;
+}
+.gate-line-box[hidden] { display: none; }
+.gate-line-box p { margin: 0 0 10px; line-height: 1.6; }
+.gate-line-box .primary-button { width: 100%; margin: 0 0 8px; }
+.gate-line-box .gate-line-hint { margin: 0; font-size: 0.85rem; color: #6b5a2e; }
