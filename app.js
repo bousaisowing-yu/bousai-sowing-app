@@ -2592,9 +2592,18 @@ async function logout() {
 ----------------------------- */
 
 // LINE で開いたとき、LINE の中のブラウザではなく Safari／Chrome で開くように
-// 「?openExternalBrowser=1」を付ける（会員コードを入れ直さなくてよくなる）
+// 「openExternalBrowser=1」を付ける（会員コードを入れ直さなくてよくなる）
+// ※ LINE が読み取れるよう、URL のいちばん最後に置き、うしろに「#」を付けない
 function getEventShareUrl(id) {
-  return `${location.origin}${location.pathname}?openExternalBrowser=1#event-${id}`;
+  return `${location.origin}${location.pathname}?event=${encodeURIComponent(id)}&openExternalBrowser=1`;
+}
+
+// 共有リンクで指定されたイベントの番号（新しい形 ?event=○○ と、前の形 #event-○○ の両方）
+function getSharedEventId() {
+  const fromQuery = new URLSearchParams(location.search).get("event");
+  if (fromQuery) return fromQuery;
+  const match = location.hash.match(/^#event-(.+)$/);
+  return match ? decodeURIComponent(match[1]) : "";
 }
 
 async function shareEvent(id) {
@@ -2630,12 +2639,12 @@ async function shareEvent(id) {
   );
 }
 
-// 共有リンク（#event-○○）から開いたとき、そのイベントまで移動する
+// 共有リンク（?event=○○）から開いたとき、そのイベントまで移動する
 function openSharedEvent() {
-  const match = location.hash.match(/^#event-(.+)$/);
-  if (!match) return;
+  const id = getSharedEventId();
+  if (!id) return;
 
-  const card = document.getElementById("event-" + decodeURIComponent(match[1]));
+  const card = document.getElementById("event-" + id);
   if (!card) return;
 
   runAfterSplash(() => {

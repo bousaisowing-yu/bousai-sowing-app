@@ -287,9 +287,33 @@ function applyMemberUI() {
    入口（会員コード）
 ----------------------------- */
 
+/* LINE の中のブラウザで開いているか */
+function isLineInAppBrowser() {
+  return /\bLine\//i.test(navigator.userAgent || "");
+}
+
+/* いつものブラウザ（iPhone は Safari、Android は Chrome など）で同じページを開く */
+function openInNormalBrowser() {
+  const url = new URL(location.href);
+  url.searchParams.set("openExternalBrowser", "1");
+  const plain = url.toString();
+  const ua = navigator.userAgent || "";
+
+  if (/Android/i.test(ua)) {
+    location.href = "intent://" + plain.replace(/^https?:\/\//, "") +
+      "#Intent;scheme=https;S.browser_fallback_url=" + encodeURIComponent(plain) + ";end";
+  } else if (/iPhone|iPad|iPod|Macintosh/i.test(ua)) {
+    location.href = plain.replace(/^https:\/\//, "x-safari-https://");
+  } else {
+    location.href = plain;
+  }
+}
+
 function showGate() {
   const gate = $("member-gate");
   if (!gate) return;
+  const lineBox = $("gate-line-box");
+  if (lineBox) lineBox.hidden = !isLineInAppBrowser();
   gate.hidden = false;
   document.body.classList.add("gate-open");
 }
@@ -347,6 +371,7 @@ async function joinAsMember() {
 
     await loadEvents();
     await loadAnnouncements();
+    if (typeof openSharedEvent === "function") openSharedEvent();
 
   } catch (error) {
     console.error(error);
@@ -1990,6 +2015,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("preview-exit-button")?.addEventListener("click", () => endPreview());
 
   $("gate-join-button")?.addEventListener("click", joinAsMember);
+  $("gate-open-browser")?.addEventListener("click", openInNormalBrowser);
 
   $("gate-code")?.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.isComposing) joinAsMember();
